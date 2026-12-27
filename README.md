@@ -1,5 +1,8 @@
 # DevLens — 让 AI 直接读懂浏览器控制台与首屏性能
 
+[![test](https://github.com/Ashineqq/devlens/actions/workflows/test.yml/badge.svg)](https://github.com/Ashineqq/devlens/actions/workflows/test.yml)
+[![license: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+
 > 以前看首屏慢，要自己打开 DevTools：Network 一条条翻、Console 一条条看、Performance 录一段再对着瀑布图猜。
 > DevLens 把这些数据直接交给 AI：**网络请求、控制台报错、未捕获异常、Core Web Vitals、长任务、布局偏移**，并且已经做好归因——输出一份带评分、证据和优化建议的诊断报告。
 
