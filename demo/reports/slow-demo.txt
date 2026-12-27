@@ -1,0 +1,120 @@
+# 首屏性能诊断报告
+页面: DevLens 演示商城 — 慢速首屏 — http://127.0.0.1:4273/
+采集: 2026-12-27T06:30:18.175Z · 冷启动（缓存已禁用）
+
+## 评分: 19/100（F）
+🔴 严重 2 · 🟠 警告 11 · 🔵 提示 0
+核心指标: TTFB 909ms🟠 · FCP 1.33s🟢 · LCP 2.98s🟠 · CLS 0.151🟠 · TBT 502ms🟠
+加载概况: 请求 9 个（失败 2）· 总传输 598.3 KB · 首屏 JS 295.3 KB · 控制台错误 1 条 · 未捕获异常 1 个
+
+**主要瓶颈**:
+1. 存在 2 个失败请求
+2. 存在 1 个未捕获异常
+3. TTFB 偏慢（909ms）
+
+## 问题清单（按严重程度排序）
+### 🔴 1. 存在 2 个失败请求  [严重]
+失败请求会让对应功能缺失或触发重试，也可能阻塞依赖它们的逻辑。
+证据:
+  - 404 image /img/missing.png
+  - 500 fetch /api/ads
+建议: 检查接口地址、鉴权与后端状态码；移除无效请求；对非关键请求加上容错与降级。
+
+### 🔴 2. 存在 1 个未捕获异常  [严重]
+未捕获异常会中断正在执行的脚本，导致依赖它的渲染或交互失效。
+证据:
+  - TypeError: Cannot read properties of undefined (reading 'track')（/static/app.js:55）
+建议: 根据堆栈修复根因；补齐 try/catch 与全局错误上报（window.onerror / unhandledrejection），避免单个异常打断整个首屏渲染。
+
+### 🟠 3. TTFB 偏慢（909ms）  [警告]
+服务器首字节响应耗时 909ms，良好标准为 ≤ 800ms。TTFB 是首屏的起点，会直接推迟 FCP 与 LCP。
+证据:
+  - 等待首字节 906ms
+  - 文档下载 2ms
+  - TTFB 909ms（良好 ≤ 800ms）
+建议: 优化服务端接口/查询耗时，对页面做 CDN 或服务端缓存，考虑 SSR 流式输出，并检查是否有多余的重定向。
+
+### 🟠 4. 最大内容绘制（LCP）偏慢（2.98s）  [警告]
+LCP 2.98s，良好标准为 ≤ 2500ms。它是用户感知"首屏出来了吗"的核心指标。
+证据:
+  - LCP 2.98s（良好 ≤ 2500ms）
+  - LCP 元素: img#hero-img /img/hero.svg（面积 516516px²）
+  - LCP 元素时间: 资源加载完成于 2.95s，渲染于 2.98s，加载后渲染延迟 21ms
+  - FCP → LCP 间隔 1.65s
+建议: LCP 图片：添加 <link rel="preload"> 或 fetchpriority="high"，压缩体积并改用 WebP/AVIF，避免被 CSS/JS 延迟发现。
+
+### 🟠 5. 首屏 JS 体积过大（2 个文件，共 295.3 KB）  [警告]
+首屏加载阶段共下载 JS 295.3 KB（解压后 436.4 KB），建议预算约 170KB(gzip)。体积越大，解析与执行占用主线程越久。
+证据:
+  - 首屏 JS 传输 295.3 KB / 原始 436.4 KB，共 2 个文件
+  - 全部 JS 传输 295.3 KB / 原始 436.4 KB，共 2 个文件
+  - /static/vendor.js — 238.7 KB
+  - /static/app.js — 56.6 KB
+建议: 路由级懒加载 + 首屏只加载必要依赖；把非关键脚本改为动态 import 或延迟加载；检查重复打包的依赖；对构建产物做体积预算（bundle budget）。
+
+### 🟠 6. 布局偏移（CLS）过大（0.151）  [警告]
+累计布局偏移 0.151，良好标准为 ≤ 0.1。首屏内容在加载过程中发生跳动，影响阅读与点击。
+证据:
+  - t=3256ms 偏移值 0.151，移动元素: section.hero, section.products
+建议: 为图片/视频/广告位/异步插入的横幅预留固定尺寸；字体使用 font-display: optional/swap；不要在已有内容上方动态插入元素。
+
+### 🟠 7. 主线程阻塞时间（TBT）过长（502ms）  [警告]
+总阻塞时间 502ms（良好 ≤ 200ms），共 2 个长任务，最长 422ms。长任务期间页面无法响应输入，也会推迟渲染。
+证据:
+  - t=1328ms 持续 422ms
+  - t=2006ms 持续 180ms
+建议: 拆分长任务（setTimeout / scheduler.yield / requestIdleCallback）；首屏只执行必要 JS；延迟或移除第三方脚本；用构建分析定位体积大、执行慢的模块。
+
+### 🟠 8. 单个 JS 文件过大（/static/vendor.js，238.7 KB）  [警告]
+最大的脚本传输体积 238.7 KB（解压后 380.0 KB），超过 100KB 建议阈值。大脚本同时拉长下载与解析/执行时间。
+证据:
+  - /static/vendor.js — 传输 238.7 KB / 原始 380.0 KB
+  - /static/app.js — 传输 56.6 KB / 原始 56.3 KB
+建议: 按路由/组件做代码分割（dynamic import）；检查是否全量引入组件库或工具库（如 moment、lodash、图标库）；开启 Tree-shaking 与压缩，并用 rollup-plugin-visualizer 等方式分析产物构成。
+
+### 🟠 9. LCP 图片过大（268.2 KB）  [警告]
+首屏最大内容元素是一张 268.2 KB 的图片，其下载完成时间直接决定 LCP。
+证据:
+  - /img/hero.svg — 268.2 KB
+  - 发起于 916ms，耗时 2.03s
+建议: 压缩图片并转换为 WebP/AVIF，按展示尺寸生成响应式 srcset；给 LCP 图片加 preload + fetchpriority="high"；不要用 CSS 背景图或 JS 延迟加载它。
+
+### 🟠 10. 存在 2 个阻塞渲染的资源  [警告]
+这些 CSS/JS 未下载解析完成前，浏览器不会绘制页面，直接拖慢 FCP 与 LCP。
+证据:
+  - script /static/vendor.js — 238.7 KB，耗时 333ms
+  - stylesheet /static/main.css — 32.5 KB，耗时 270ms
+建议: 非关键 CSS 改为异步加载（media="print" onload 或 preload），非关键脚本使用 defer/async 或移到交互后按需加载。
+
+### 🟠 11. 1 个 JS/CSS 未开启压缩  [警告]
+响应头里没有 content-encoding，文本资源以原始大小传输，白白增加下载时间。
+证据:
+  - /static/app.js — 原始 56.3 KB / 传输 56.6 KB
+建议: 在 Nginx/CDN/构建服务中开启 gzip 或 brotli 压缩（text/html、js、css、json、svg）。
+
+### 🟠 12. 存在 2 个慢请求（最长 2.03s）  [警告]
+耗时超过 1 秒的请求会延迟数据展示和后续的脚本执行。
+证据:
+  - image 200 /img/hero.svg — 2.03s
+  - fetch 200 /api/recommendations — 1.21s
+建议: 优先优化最慢的接口/资源：服务端缓存、分页或预聚合、并行请求、提前发起（preconnect/preload）、首屏必要数据直出。
+
+### 🟠 13. 存在 1 条 console.error  [警告]
+控制台报错往往意味着某些逻辑或数据请求失败，值得逐条确认。
+证据:
+  - Recommendation widget failed to initialize: Error: HTTP 500
+    at http://127.0.0.1:4273/static/app.js:36:45（/static/app.js:38）
+建议: 修复报错原因；检查错误处理与降级逻辑；生产环境移除调试输出。
+
+## 下一步可用的排查动作
+- `get_requests`：查看全部请求明细，可按 type（如 script/stylesheet/image/xhr/fetch）、sortBy=size/duration、failedOnly 过滤
+- `get_console`：查看完整控制台（level=error/warning/all）
+- `get_performance`：查看 Core Web Vitals、资源构成与长任务明细
+- `evaluate`：在页面里执行任意 JS 做进一步探测
+控制台错误（共 4 条，仅显示前 3 条）：
+- [t=1837ms] console.error: Recommendation widget failed to initialize: Error: HTTP 500
+    at http://127.0.0.1:4273/static/app.js:36:45（/static/app.js:38:39）
+- [t=2458ms] 未捕获异常: TypeError: Cannot read properties of undefined (reading 'track')（/static/app.js:55:24）
+- [t=1291ms] [network]: Failed to load resource: the server responded with a status of 404 (Not Found)（/img/missing.png）
+
+HTML 报告已生成: demo/reports/slow-demo.html（29.0 KB）

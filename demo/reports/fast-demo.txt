@@ -1,0 +1,24 @@
+# 首屏性能诊断报告
+页面: DevLens 演示商城 — 优化后首屏 — http://127.0.0.1:4273/fast
+采集: 2026-12-27T06:30:19.528Z · 冷启动（缓存已禁用）
+
+## 评分: 100/100（A）
+🔴 严重 0 · 🟠 警告 0 · 🔵 提示 0
+核心指标: TTFB 2ms🟢 · FCP 40ms🟢 · LCP 40ms🟢 · CLS 0🟢 · TBT 0ms🟢
+加载概况: 请求 3 个（失败 0）· 总传输 2.7 KB · 首屏 JS 0 B · 控制台错误 0 条 · 未捕获异常 0 个
+
+## 问题清单（按严重程度排序）
+### 🟢 1. 首屏表现良好，未发现明显性能问题  [良好]
+核心指标处于良好区间，请求体积与错误情况正常。
+证据:
+  - FCP 40ms · LCP 40ms · CLS 0 · TBT 0ms
+  - 请求 3 个 · 总传输 2.7 KB · 首屏 JS 0 B
+建议: 继续保持；如需进一步优化，可关注长任务和图片体积。
+
+## 下一步可用的排查动作
+- `get_requests`：查看全部请求明细，可按 type（如 script/stylesheet/image/xhr/fetch）、sortBy=size/duration、failedOnly 过滤
+- `get_console`：查看完整控制台（level=error/warning/all）
+- `get_performance`：查看 Core Web Vitals、资源构成与长任务明细
+- `evaluate`：在页面里执行任意 JS 做进一步探测
+
+HTML 报告已生成: demo/reports/fast-demo.html（15.6 KB）

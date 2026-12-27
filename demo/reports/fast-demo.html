@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevLens 首屏性能诊断 — DevLens 演示商城 — 优化后首屏</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--good:#16a34a;--warn:#d97706;--bad:#dc2626;--info:#2563eb;--accent:#4f46e5;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.page{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
+h2{font-size:17px;margin-bottom:14px}
+a{color:var(--accent)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+.hero{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;background:linear-gradient(135deg,#1e1b4b,#312e81 55%,#4338ca);color:#fff;border-radius:18px;padding:26px 28px;margin-bottom:18px}
+.brand{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.75;margin-bottom:8px}
+.hero h1{font-size:24px;line-height:1.3}
+.hero .url{font-size:13px;opacity:.8;word-break:break-all;margin-top:4px}
+.hero .meta{font-size:12px;opacity:.72;margin-top:10px}
+.score{flex:none;text-align:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:12px 20px;min-width:128px}
+.score-num{font-size:44px;font-weight:750;line-height:1.05}
+.score-grade{font-size:13px;opacity:.9;margin-top:2px}
+.score.A,.score.B{box-shadow:inset 0 0 0 2px rgba(74,222,128,.65)}
+.score.C{box-shadow:inset 0 0 0 2px rgba(251,191,36,.65)}
+.score.D,.score.F{box-shadow:inset 0 0 0 2px rgba(248,113,113,.75)}
+.vitals{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:18px}
+.vital{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;position:relative;overflow:hidden}
+.vital::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#cbd5e1}
+.vital.good::before{background:var(--good)}.vital.warning::before{background:var(--warn)}.vital.critical::before{background:var(--bad)}
+.vital .label{font-size:12px;color:var(--muted)}
+.vital .value{font-size:22px;font-weight:700;margin:2px 0 2px;letter-spacing:-.02em}
+.vital .rate{font-size:12px;font-weight:600}
+.vital.good .rate{color:var(--good)}.vital.warning .rate{color:var(--warn)}.vital.critical .rate{color:var(--bad)}
+.vital .hint{font-size:11px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid2>.card{margin-bottom:0}
+.grid2{margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.stat .k{font-size:12px;color:var(--muted)}.stat .v{font-size:16px;font-weight:650}
+.bottlenecks{margin:0;padding-left:20px}
+.bottlenecks li{margin:4px 0;font-weight:550}
+.counts{margin-top:12px;font-size:13px;color:var(--muted)}
+.finding{border:1px solid var(--line);border-left-width:4px;border-radius:12px;padding:14px 16px;margin-bottom:12px;background:#fff}
+.finding.critical{border-left-color:var(--bad);background:#fff7f7}
+.finding.warning{border-left-color:var(--warn);background:#fffbf5}
+.finding.info{border-left-color:var(--info)}
+.finding.good{border-left-color:var(--good);background:#f6fef9}
+.finding .head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.finding .title{font-weight:650;font-size:15px}
+.badge{font-size:11px;font-weight:650;padding:1px 8px;border-radius:999px;border:1px solid currentColor}
+.badge.critical{color:var(--bad)}.badge.warning{color:var(--warn)}.badge.info{color:var(--info)}.badge.good{color:var(--good)}
+.finding .detail{margin:6px 0 0;color:#374151}
+.finding ul{margin:8px 0 0;padding-left:18px}
+.finding li{color:#374151;word-break:break-all}
+.finding .suggest{margin-top:8px;font-size:13px;color:#1f2937;background:rgba(79,70,229,.06);border-radius:8px;padding:8px 10px}
+.finding .suggest b{color:var(--accent)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.wf{position:relative}
+.wf-axis{display:grid;grid-template-columns:300px 1fr;font-size:11px;color:var(--muted);margin-bottom:4px}
+.wf-axis .ticks{position:relative;height:14px}
+.wf-axis .tick{position:absolute;transform:translateX(-50%)}
+.wf-body{position:relative}
+.wf-markers{position:absolute;left:300px;right:0;top:0;bottom:0;pointer-events:none;z-index:2}
+.wf-marker{position:absolute;top:0;bottom:0;width:0;border-left:1.5px dashed var(--c)}
+.wf-marker span{position:absolute;top:-17px;left:3px;font-size:10px;font-weight:650;color:var(--c);white-space:nowrap;background:var(--card);padding:0 3px;border-radius:3px}
+.wf-row{display:grid;grid-template-columns:300px 1fr;align-items:center;height:22px}
+.wf-row:hover{background:#f1f5f9}
+.wf-name{font-size:12px;padding-right:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#374151}
+.wf-name .t{display:inline-block;font-size:10px;padding:0 5px;border-radius:4px;color:#fff;margin-right:6px;vertical-align:1px}
+.wf-track{position:relative;height:12px;background:repeating-linear-gradient(90deg,#f8fafc 0 39px,#f1f5f9 39px 40px);border-radius:3px}
+.wf-bar{position:absolute;top:1px;height:10px;border-radius:3px;min-width:2px;opacity:.92}
+.wf-bar.failed{background:var(--bad)!important}
+.wf-bar.cached{opacity:.45}
+.wf-note{font-size:12px;color:var(--muted);margin-top:8px}
+.bars .row{display:grid;grid-template-columns:90px 1fr 130px;align-items:center;gap:10px;margin:7px 0;font-size:13px}
+.bars .track{height:10px;background:#f1f5f9;border-radius:5px;overflow:hidden}
+.bars .fill{height:100%;border-radius:5px;background:var(--accent)}
+.bars .num{text-align:right;color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+td.url{word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
+.num-r{text-align:right;white-space:nowrap}
+.st{font-weight:650}.st.ok{color:var(--good)}.st.err{color:var(--bad)}.st.warn{color:var(--warn)}
+.console-item{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:#fafafa}
+.console-item.error{background:#fff7f7;border-color:#fecaca}
+.console-item.warning{background:#fffbf5;border-color:#fde68a}
+.console-item .tag{font-size:11px;font-weight:650;margin-right:6px;color:var(--muted)}
+.console-item .txt{word-break:break-all;white-space:pre-wrap}
+.console-item .loc{font-size:11.5px;color:var(--muted);margin-top:2px;word-break:break-all}
+details summary{cursor:pointer;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary h2{display:inline;margin:0}
+details summary::after{content:" ▸";color:var(--muted)}
+details[open] summary::after{content:" ▾"}
+.empty{color:var(--muted);font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
+@media (max-width:860px){.vitals{grid-template-columns:repeat(3,1fr)}.grid2{grid-template-columns:1fr}.wf-axis,.wf-row{grid-template-columns:150px 1fr}.wf-markers{left:150px}}
+@media print{body{background:#fff}.hero{background:#312e81!important;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <div>
+      <div class="brand">DevLens · 首屏性能诊断报告</div>
+      <h1>DevLens 演示商城 — 优化后首屏</h1>
+      <div class="url mono">http://127.0.0.1:4273/fast</div>
+      <div class="meta">采集于 2026-12-27T06:30:19.528Z · Chrome 159.0.8154.33 · 冷启动（缓存已禁用）</div>
+    </div>
+    <div class="score A">
+      <div class="score-num">100</div>
+      <div class="score-grade">A · 优秀</div>
+    </div>
+  </header>
+
+  
+
+  <section class="vitals"><div class="vital good"><div class="label">TTFB</div><div class="value">2ms</div><div class="rate">良好</div><div class="hint">≤ 800ms</div></div><div class="vital good"><div class="label">FCP</div><div class="value">40ms</div><div class="rate">良好</div><div class="hint">≤ 1.8s</div></div><div class="vital good"><div class="label">LCP</div><div class="value">40ms</div><div class="rate">良好</div><div class="hint">≤ 2.5s</div></div><div class="vital good"><div class="label">CLS</div><div class="value">0</div><div class="rate">良好</div><div class="hint">≤ 0.1</div></div><div class="vital good"><div class="label">TBT</div><div class="value">0ms</div><div class="rate">良好</div><div class="hint">≤ 200ms</div></div><div class="vital "><div class="label">Load</div><div class="value">15ms</div><div class="rate">—</div><div class="hint">DCL 10ms</div></div></section>
+  <p class="empty" style="margin:-6px 0 14px">LCP 元素：<span class="mono">img</span> /img/hero-small.svg（面积 9216px²）</p>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>主要瓶颈</h2>
+      <p class="empty">未发现明显瓶颈。</p>
+      <div class="counts">🔴 严重 0 · 🟠 警告 0 · 🔵 提示 0</div>
+    </div>
+    <div class="card">
+      <h2>加载概况</h2>
+      <div class="stats"><div class="stat"><div class="k">请求总数</div><div class="v">3 个</div></div><div class="stat"><div class="k">总传输量</div><div class="v">2.7 KB</div></div><div class="stat"><div class="k">首屏阶段传输</div><div class="v">2.7 KB</div></div><div class="stat"><div class="k">首屏 JS</div><div class="v">0 B / 0 个</div></div><div class="stat"><div class="k">JavaScript 合计</div><div class="v">0 B / 0 个</div></div><div class="stat"><div class="k">图片合计</div><div class="v">494 B / 1 个</div></div><div class="stat"><div class="k">第三方资源</div><div class="v">0 B / 0 个</div></div><div class="stat"><div class="k">控制台</div><div class="v">0 错误 · 0 异常</div></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>问题清单</h2>
+    <div class="finding good">
+  <div class="head"><span class="title">首屏表现良好，未发现明显性能问题</span><span class="badge good">良好</span></div>
+  <p class="detail">核心指标处于良好区间，请求体积与错误情况正常。</p><ul><li>FCP 40ms · LCP 40ms · CLS 0 · TBT 0ms</li><li>请求 3 个 · 总传输 2.7 KB · 首屏 JS 0 B</li></ul><div class="suggest"><b>建议</b>：继续保持；如需进一步优化，可关注长任务和图片体积。</div>
+</div>
+  </section>
+
+  <section class="card">
+    <h2>首屏瀑布图</h2>
+    <div class="legend"><span><i style="background:#f59e0b"></i>script</span><span><i style="background:#6366f1"></i>stylesheet</span><span><i style="background:#10b981"></i>image</span><span><i style="background:#ec4899"></i>font</span><span><i style="background:#06b6d4"></i>xhr</span><span><i style="background:#64748b"></i>document</span><span><i style="background:#a855f7"></i>media</span><span><i style="background:#dc2626"></i>失败</span></div>
+<div class="wf">
+  <div class="wf-axis"><div>资源（按发起时间）</div><div class="ticks"><span class="tick" style="left:0%">0ms</span><span class="tick" style="left:25%">27ms</span><span class="tick" style="left:50%">53ms</span><span class="tick" style="left:75%">80ms</span><span class="tick" style="left:100%">106ms</span></div></div>
+  <div class="wf-body"><div class="wf-markers"><div class="wf-marker" style="left:37.735849056603776%;--c:#16a34a"><span>FCP 40ms</span></div><div class="wf-marker" style="left:37.735849056603776%;--c:#dc2626"><span>LCP 40ms</span></div><div class="wf-marker" style="left:9.811320754716983%;--c:#2563eb"><span>DCL 10ms</span></div><div class="wf-marker" style="left:14.056603773584905%;--c:#7c3aed"><span>Load 15ms</span></div></div><div class="wf-row" title="http://127.0.0.1:4273/fast
+状态: 200 · 类型: document · 传输: 1.8 KB · 耗时: 2ms · 开始: 1ms">
+  <div class="wf-name"><span class="t" style="background:#64748b">document</span>/fast</div>
+  <div class="wf-track"><div class="wf-bar" style="left:0.5660377358490566%;width:2.0754716981132075%;background:#64748b"></div></div>
+</div><div class="wf-row" title="http://127.0.0.1:4273/img/hero-small.svg
+状态: 200 · 类型: image · 传输: 494 B · 耗时: 2ms · 开始: 6ms">
+  <div class="wf-name"><span class="t" style="background:#10b981">image</span>/img/hero-small.svg</div>
+  <div class="wf-track"><div class="wf-bar" style="left:5.283018867924528%;width:1.6981132075471699%;background:#10b981"></div></div>
+</div><div class="wf-row" title="http://127.0.0.1:4273/api/product-fast
+状态: 200 · 类型: fetch · 传输: 442 B · 耗时: 45ms · 开始: 8ms">
+  <div class="wf-name"><span class="t" style="background:#06b6d4">fetch</span>/api/product-fast</div>
+  <div class="wf-track"><div class="wf-bar" style="left:7.641509433962264%;width:42.45283018867925%;background:#06b6d4"></div></div>
+</div></div>
+</div>
+  </section>
+
+  <section class="grid2">
+    <div class="card"><h2>资源类型构成</h2><div class="bars"><div class="row"><div>document <span style="color:var(--muted)">×1</span></div><div class="track"><div class="fill" style="width:100%;background:#64748b"></div></div><div class="num">1.8 KB</div></div><div class="row"><div>image <span style="color:var(--muted)">×1</span></div><div class="track"><div class="fill" style="width:27.18767198679141%;background:#10b981"></div></div><div class="num">494 B / 256 B</div></div><div class="row"><div>fetch <span style="color:var(--muted)">×1</span></div><div class="track"><div class="fill" style="width:24.325811777655478%;background:#06b6d4"></div></div><div class="num">442 B / 243 B</div></div></div></div>
+    <div class="card"><h2>域名 Top</h2><table><thead><tr><th>域名</th><th class="num-r">请求</th><th class="num-r">传输</th><th>第三方</th></tr></thead><tbody><tr><td class="url">127.0.0.1:4273</td><td class="num-r">3</td><td class="num-r">2.7 KB</td><td>否</td></tr></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>控制台输出</h2>
+    <p class="empty">页面没有产生任何控制台输出。</p>
+  </section>
+
+  <details class="card">
+    <summary><h2>全部请求（3）</h2></summary>
+    <div style="margin-top:14px"><div style="overflow-x:auto"><table>
+<thead><tr><th class="num-r">#</th><th>状态</th><th>类型</th><th>方法</th><th class="num-r">传输</th><th class="num-r">解压后</th><th class="num-r">耗时</th><th class="num-r">开始</th><th>URL</th></tr></thead>
+<tbody><tr>
+  <td class="num-r">1</td>
+  <td class="st ok">200</td>
+  <td>document</td>
+  <td>GET</td>
+  <td class="num-r">1.8 KB</td>
+  <td class="num-r">—</td>
+  <td class="num-r">2ms</td>
+  <td class="num-r">1ms</td>
+  <td class="url">http://127.0.0.1:4273/fast</td>
+</tr><tr>
+  <td class="num-r">2</td>
+  <td class="st ok">200</td>
+  <td>image</td>
+  <td>GET</td>
+  <td class="num-r">494 B</td>
+  <td class="num-r">256 B</td>
+  <td class="num-r">2ms</td>
+  <td class="num-r">6ms</td>
+  <td class="url">http://127.0.0.1:4273/img/hero-small.svg</td>
+</tr><tr>
+  <td class="num-r">3</td>
+  <td class="st ok">200</td>
+  <td>fetch</td>
+  <td>GET</td>
+  <td class="num-r">442 B</td>
+  <td class="num-r">243 B</td>
+  <td class="num-r">45ms</td>
+  <td class="num-r">8ms</td>
+  <td class="url">http://127.0.0.1:4273/api/product-fast</td>
+</tr></tbody></table></div></div>
+  </details>
+
+  <footer>Generated by DevLens · 2026-12-27T06:30:19.536Z</footer>
+</div>
+</body>
+</html>

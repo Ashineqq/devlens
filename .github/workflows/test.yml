@@ -1,0 +1,26 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Zero dependencies: nothing to install. Chrome is preinstalled on ubuntu-latest.
+      - name: Run test suite (unit + e2e + MCP)
+        run: npm test
+      - name: CLI smoke test
+        run: |
+          node demo/server.js &
+          sleep 1
+          DEVLENS_HEADLESS=1 node bin/devlens.js open http://127.0.0.1:4173/ --json > /tmp/report.json
+          node -e "const r = JSON.parse(require('fs').readFileSync('/tmp/report.json','utf8')); console.log('score', r.report.score, r.report.grade); if (!(r.report.score < 40)) process.exit(1)"
+          DEVLENS_HEADLESS=1 node bin/devlens.js close --all

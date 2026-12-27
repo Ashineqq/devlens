@@ -1,0 +1,340 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DevLens 首屏性能诊断 — DevLens 演示商城 — 慢速首屏</title>
+<style>
+:root{--bg:#f6f7fb;--card:#fff;--ink:#111827;--muted:#6b7280;--line:#e5e7eb;--good:#16a34a;--warn:#d97706;--bad:#dc2626;--info:#2563eb;--accent:#4f46e5;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+.page{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+h1,h2,h3{margin:0;font-weight:650;letter-spacing:-.01em}
+h2{font-size:17px;margin-bottom:14px}
+a{color:var(--accent)}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+.hero{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;background:linear-gradient(135deg,#1e1b4b,#312e81 55%,#4338ca);color:#fff;border-radius:18px;padding:26px 28px;margin-bottom:18px}
+.brand{font-size:12px;letter-spacing:.14em;text-transform:uppercase;opacity:.75;margin-bottom:8px}
+.hero h1{font-size:24px;line-height:1.3}
+.hero .url{font-size:13px;opacity:.8;word-break:break-all;margin-top:4px}
+.hero .meta{font-size:12px;opacity:.72;margin-top:10px}
+.score{flex:none;text-align:center;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:16px;padding:12px 20px;min-width:128px}
+.score-num{font-size:44px;font-weight:750;line-height:1.05}
+.score-grade{font-size:13px;opacity:.9;margin-top:2px}
+.score.A,.score.B{box-shadow:inset 0 0 0 2px rgba(74,222,128,.65)}
+.score.C{box-shadow:inset 0 0 0 2px rgba(251,191,36,.65)}
+.score.D,.score.F{box-shadow:inset 0 0 0 2px rgba(248,113,113,.75)}
+.vitals{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-bottom:18px}
+.vital{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;position:relative;overflow:hidden}
+.vital::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:#cbd5e1}
+.vital.good::before{background:var(--good)}.vital.warning::before{background:var(--warn)}.vital.critical::before{background:var(--bad)}
+.vital .label{font-size:12px;color:var(--muted)}
+.vital .value{font-size:22px;font-weight:700;margin:2px 0 2px;letter-spacing:-.02em}
+.vital .rate{font-size:12px;font-weight:600}
+.vital.good .rate{color:var(--good)}.vital.warning .rate{color:var(--warn)}.vital.critical .rate{color:var(--bad)}
+.vital .hint{font-size:11px;color:var(--muted)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-bottom:18px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.grid2>.card{margin-bottom:0}
+.grid2{margin-bottom:18px}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.stat{background:#f8fafc;border:1px solid var(--line);border-radius:10px;padding:9px 12px}
+.stat .k{font-size:12px;color:var(--muted)}.stat .v{font-size:16px;font-weight:650}
+.bottlenecks{margin:0;padding-left:20px}
+.bottlenecks li{margin:4px 0;font-weight:550}
+.counts{margin-top:12px;font-size:13px;color:var(--muted)}
+.finding{border:1px solid var(--line);border-left-width:4px;border-radius:12px;padding:14px 16px;margin-bottom:12px;background:#fff}
+.finding.critical{border-left-color:var(--bad);background:#fff7f7}
+.finding.warning{border-left-color:var(--warn);background:#fffbf5}
+.finding.info{border-left-color:var(--info)}
+.finding.good{border-left-color:var(--good);background:#f6fef9}
+.finding .head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.finding .title{font-weight:650;font-size:15px}
+.badge{font-size:11px;font-weight:650;padding:1px 8px;border-radius:999px;border:1px solid currentColor}
+.badge.critical{color:var(--bad)}.badge.warning{color:var(--warn)}.badge.info{color:var(--info)}.badge.good{color:var(--good)}
+.finding .detail{margin:6px 0 0;color:#374151}
+.finding ul{margin:8px 0 0;padding-left:18px}
+.finding li{color:#374151;word-break:break-all}
+.finding .suggest{margin-top:8px;font-size:13px;color:#1f2937;background:rgba(79,70,229,.06);border-radius:8px;padding:8px 10px}
+.finding .suggest b{color:var(--accent)}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:10px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.wf{position:relative}
+.wf-axis{display:grid;grid-template-columns:300px 1fr;font-size:11px;color:var(--muted);margin-bottom:4px}
+.wf-axis .ticks{position:relative;height:14px}
+.wf-axis .tick{position:absolute;transform:translateX(-50%)}
+.wf-body{position:relative}
+.wf-markers{position:absolute;left:300px;right:0;top:0;bottom:0;pointer-events:none;z-index:2}
+.wf-marker{position:absolute;top:0;bottom:0;width:0;border-left:1.5px dashed var(--c)}
+.wf-marker span{position:absolute;top:-17px;left:3px;font-size:10px;font-weight:650;color:var(--c);white-space:nowrap;background:var(--card);padding:0 3px;border-radius:3px}
+.wf-row{display:grid;grid-template-columns:300px 1fr;align-items:center;height:22px}
+.wf-row:hover{background:#f1f5f9}
+.wf-name{font-size:12px;padding-right:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#374151}
+.wf-name .t{display:inline-block;font-size:10px;padding:0 5px;border-radius:4px;color:#fff;margin-right:6px;vertical-align:1px}
+.wf-track{position:relative;height:12px;background:repeating-linear-gradient(90deg,#f8fafc 0 39px,#f1f5f9 39px 40px);border-radius:3px}
+.wf-bar{position:absolute;top:1px;height:10px;border-radius:3px;min-width:2px;opacity:.92}
+.wf-bar.failed{background:var(--bad)!important}
+.wf-bar.cached{opacity:.45}
+.wf-note{font-size:12px;color:var(--muted);margin-top:8px}
+.bars .row{display:grid;grid-template-columns:90px 1fr 130px;align-items:center;gap:10px;margin:7px 0;font-size:13px}
+.bars .track{height:10px;background:#f1f5f9;border-radius:5px;overflow:hidden}
+.bars .fill{height:100%;border-radius:5px;background:var(--accent)}
+.bars .num{text-align:right;color:var(--muted);font-size:12px}
+table{width:100%;border-collapse:collapse;font-size:12.5px}
+th,td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);vertical-align:top}
+th{color:var(--muted);font-weight:600;font-size:11.5px;text-transform:uppercase;letter-spacing:.04em}
+td.url{word-break:break-all;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:11.5px}
+.num-r{text-align:right;white-space:nowrap}
+.st{font-weight:650}.st.ok{color:var(--good)}.st.err{color:var(--bad)}.st.warn{color:var(--warn)}
+.console-item{border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin-bottom:8px;background:#fafafa}
+.console-item.error{background:#fff7f7;border-color:#fecaca}
+.console-item.warning{background:#fffbf5;border-color:#fde68a}
+.console-item .tag{font-size:11px;font-weight:650;margin-right:6px;color:var(--muted)}
+.console-item .txt{word-break:break-all;white-space:pre-wrap}
+.console-item .loc{font-size:11.5px;color:var(--muted);margin-top:2px;word-break:break-all}
+details summary{cursor:pointer;list-style:none}
+details summary::-webkit-details-marker{display:none}
+details summary h2{display:inline;margin:0}
+details summary::after{content:" ▸";color:var(--muted)}
+details[open] summary::after{content:" ▾"}
+.empty{color:var(--muted);font-size:13px}
+footer{text-align:center;color:var(--muted);font-size:12px;margin-top:24px}
+@media (max-width:860px){.vitals{grid-template-columns:repeat(3,1fr)}.grid2{grid-template-columns:1fr}.wf-axis,.wf-row{grid-template-columns:150px 1fr}.wf-markers{left:150px}}
+@media print{body{background:#fff}.hero{background:#312e81!important;-webkit-print-color-adjust:exact}}
+</style>
+</head>
+<body>
+<div class="page">
+  <header class="hero">
+    <div>
+      <div class="brand">DevLens · 首屏性能诊断报告</div>
+      <h1>DevLens 演示商城 — 慢速首屏</h1>
+      <div class="url mono">http://127.0.0.1:4273/</div>
+      <div class="meta">采集于 2026-12-27T06:30:18.175Z · Chrome 159.0.8154.33 · 冷启动（缓存已禁用）</div>
+    </div>
+    <div class="score F">
+      <div class="score-num">19</div>
+      <div class="score-grade">F · 差</div>
+    </div>
+  </header>
+
+  
+
+  <section class="vitals"><div class="vital warning"><div class="label">TTFB</div><div class="value">909ms</div><div class="rate">需改进</div><div class="hint">≤ 800ms</div></div><div class="vital good"><div class="label">FCP</div><div class="value">1.33s</div><div class="rate">良好</div><div class="hint">≤ 1.8s</div></div><div class="vital warning"><div class="label">LCP</div><div class="value">2.98s</div><div class="rate">需改进</div><div class="hint">≤ 2.5s</div></div><div class="vital warning"><div class="label">CLS</div><div class="value">0.151</div><div class="rate">需改进</div><div class="hint">≤ 0.1</div></div><div class="vital warning"><div class="label">TBT</div><div class="value">502ms</div><div class="rate">需改进</div><div class="hint">≤ 200ms</div></div><div class="vital "><div class="label">Load</div><div class="value">2.96s</div><div class="rate">—</div><div class="hint">DCL 1.75s</div></div></section>
+  <p class="empty" style="margin:-6px 0 14px">LCP 元素：<span class="mono">img#hero-img</span> /img/hero.svg（面积 516516px²）</p>
+
+  <section class="grid2">
+    <div class="card">
+      <h2>主要瓶颈</h2>
+      <ol class="bottlenecks"><li>存在 2 个失败请求</li><li>存在 1 个未捕获异常</li><li>TTFB 偏慢（909ms）</li></ol>
+      <div class="counts">🔴 严重 2 · 🟠 警告 11 · 🔵 提示 0</div>
+    </div>
+    <div class="card">
+      <h2>加载概况</h2>
+      <div class="stats"><div class="stat"><div class="k">请求总数</div><div class="v">9 个（失败 2）</div></div><div class="stat"><div class="k">总传输量</div><div class="v">598.3 KB</div></div><div class="stat"><div class="k">首屏阶段传输</div><div class="v">598.3 KB</div></div><div class="stat"><div class="k">首屏 JS</div><div class="v">295.3 KB / 2 个</div></div><div class="stat"><div class="k">JavaScript 合计</div><div class="v">295.3 KB / 2 个</div></div><div class="stat"><div class="k">图片合计</div><div class="v">268.4 KB / 2 个</div></div><div class="stat"><div class="k">第三方资源</div><div class="v">0 B / 0 个</div></div><div class="stat"><div class="k">控制台</div><div class="v">4 错误 · 1 异常</div></div></div>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>问题清单</h2>
+    <div class="finding critical">
+  <div class="head"><span class="title">存在 2 个失败请求</span><span class="badge critical">严重</span></div>
+  <p class="detail">失败请求会让对应功能缺失或触发重试，也可能阻塞依赖它们的逻辑。</p><ul><li>404 image /img/missing.png</li><li>500 fetch /api/ads</li></ul><div class="suggest"><b>建议</b>：检查接口地址、鉴权与后端状态码；移除无效请求；对非关键请求加上容错与降级。</div>
+</div><div class="finding critical">
+  <div class="head"><span class="title">存在 1 个未捕获异常</span><span class="badge critical">严重</span></div>
+  <p class="detail">未捕获异常会中断正在执行的脚本，导致依赖它的渲染或交互失效。</p><ul><li>TypeError: Cannot read properties of undefined (reading &#39;track&#39;)（/static/app.js:55）</li></ul><div class="suggest"><b>建议</b>：根据堆栈修复根因；补齐 try/catch 与全局错误上报（window.onerror / unhandledrejection），避免单个异常打断整个首屏渲染。</div>
+</div><div class="finding warning">
+  <div class="head"><span class="title">TTFB 偏慢（909ms）</span><span class="badge warning">警告</span></div>
+  <p class="detail">服务器首字节响应耗时 909ms，良好标准为 ≤ 800ms。TTFB 是首屏的起点，会直接推迟 FCP 与 LCP。</p><ul><li>等待首字节 906ms</li><li>文档下载 2ms</li><li>TTFB 909ms（良好 ≤ 800ms）</li></ul><div class="suggest"><b>建议</b>：优化服务端接口/查询耗时，对页面做 CDN 或服务端缓存，考虑 SSR 流式输出，并检查是否有多余的重定向。</div>
+</div><div class="finding warning">
+  <div class="head"><span class="title">最大内容绘制（LCP）偏慢（2.98s）</span><span class="badge warning">警告</span></div>
+  <p class="detail">LCP 2.98s，良好标准为 ≤ 2500ms。它是用户感知&quot;首屏出来了吗&quot;的核心指标。</p><ul><li>LCP 2.98s（良好 ≤ 2500ms）</li><li>LCP 元素: img#hero-img /img/hero.svg（面积 516516px²）</li><li>LCP 元素时间: 资源加载完成于 2.95s，渲染于 2.98s，加载后渲染延迟 21ms</li><li>FCP → LCP 间隔 1.65s</li></ul><div class="suggest"><b>建议</b>：LCP 图片：添加 &lt;link rel=&quot;preload&quot;&gt; 或 fetchpriority=&quot;high&quot;，压缩体积并改用 WebP/AVIF，避免被 CSS/JS 延迟发现。</div>
+</div><div class="finding warning">
+  <div class="head"><span class="title">首屏 JS 体积过大（2 个文件，共 295.3 KB）</span><span class="badge warning">警告</span></div>
+  <p class="detail">首屏加载阶段共下载 JS 295.3 KB（解压后 436.4 KB），建议预算约 170KB(gzip)。体积越大，解析与执行占用主线程越久。</p><ul><li>首屏 JS 传输 295.3 KB / 原始 436.4 KB，共 2 个文件</li><li>全部 JS 传输 295.3 KB / 原始 436.4 KB，共 2 个文件</li><li>/static/vendor.js — 238.7 KB</li><li>/static/app.js — 56.6 KB</li></ul><div class="suggest"><b>建议</b>：路由级懒加载 + 首屏只加载必要依赖；把非关键脚本改为动态 import 或延迟加载；检查重复打包的依赖；对构建产物做体积预算（bundle budget）。</div>
+</div><div class="finding warning">
+  <div class="head"><span class="title">布局偏移（CLS）过大（0.151）</span><span class="badge warning">警告</span></div>
+  <p class="detail">累计布局偏移 0.151，良好标准为 ≤ 0.1。首屏内容在加载过程中发生跳动，影响阅读与点击。</p><ul><li>t=3256ms 偏移值 0.151，移动元素: section.hero, section.products</li></ul><div class="suggest"><b>建议</b>：为图片/视频/广告位/异步插入的横幅预留固定尺寸；字体使用 font-display: optional/swap；不要在已有内容上方动态插入元素。</div>
+</div><div class="finding warning">
+  <div class="head"><span class="title">主线程阻塞时间（TBT）过长（502ms）</span><span class="badge warning">警告</span></div>
+  <p class="detail">总阻塞时间 502ms（良好 ≤ 200ms），共 2 个长任务，最长 422ms。长任务期间页面无法响应输入，也会推迟渲染。</p><ul><li>t=1328ms 持续 422ms</li><li>t=2006ms 持续 180ms</li></ul><div class="suggest"><b>建议</b>：拆分长任务（setTimeout / scheduler.yield / requestIdleCallback）；首屏只执行必要 JS；延迟或移除第三方脚本；用构建分析定位体积大、执行慢的模块。</div>
+</div><div class="finding warning">
+  <div class="head"><span class="title">单个 JS 文件过大（/static/vendor.js，238.7 KB）</span><span class="badge warning">警告</span></div>
+  <p class="detail">最大的脚本传输体积 238.7 KB（解压后 380.0 KB），超过 100KB 建议阈值。大脚本同时拉长下载与解析/执行时间。</p><ul><li>/static/vendor.js — 传输 238.7 KB / 原始 380.0 KB</li><li>/static/app.js — 传输 56.6 KB / 原始 56.3 KB</li></ul><div class="suggest"><b>建议</b>：按路由/组件做代码分割（dynamic import）；检查是否全量引入组件库或工具库（如 moment、lodash、图标库）；开启 Tree-shaking 与压缩，并用 rollup-plugin-visualizer 等方式分析产物构成。</div>
+</div><div class="finding warning">
+  <div class="head"><span class="title">LCP 图片过大（268.2 KB）</span><span class="badge warning">警告</span></div>
+  <p class="detail">首屏最大内容元素是一张 268.2 KB 的图片，其下载完成时间直接决定 LCP。</p><ul><li>/img/hero.svg — 268.2 KB</li><li>发起于 916ms，耗时 2.03s</li></ul><div class="suggest"><b>建议</b>：压缩图片并转换为 WebP/AVIF，按展示尺寸生成响应式 srcset；给 LCP 图片加 preload + fetchpriority=&quot;high&quot;；不要用 CSS 背景图或 JS 延迟加载它。</div>
+</div><div class="finding warning">
+  <div class="head"><span class="title">存在 2 个阻塞渲染的资源</span><span class="badge warning">警告</span></div>
+  <p class="detail">这些 CSS/JS 未下载解析完成前，浏览器不会绘制页面，直接拖慢 FCP 与 LCP。</p><ul><li>script /static/vendor.js — 238.7 KB，耗时 333ms</li><li>stylesheet /static/main.css — 32.5 KB，耗时 270ms</li></ul><div class="suggest"><b>建议</b>：非关键 CSS 改为异步加载（media=&quot;print&quot; onload 或 preload），非关键脚本使用 defer/async 或移到交互后按需加载。</div>
+</div><div class="finding warning">
+  <div class="head"><span class="title">1 个 JS/CSS 未开启压缩</span><span class="badge warning">警告</span></div>
+  <p class="detail">响应头里没有 content-encoding，文本资源以原始大小传输，白白增加下载时间。</p><ul><li>/static/app.js — 原始 56.3 KB / 传输 56.6 KB</li></ul><div class="suggest"><b>建议</b>：在 Nginx/CDN/构建服务中开启 gzip 或 brotli 压缩（text/html、js、css、json、svg）。</div>
+</div><div class="finding warning">
+  <div class="head"><span class="title">存在 2 个慢请求（最长 2.03s）</span><span class="badge warning">警告</span></div>
+  <p class="detail">耗时超过 1 秒的请求会延迟数据展示和后续的脚本执行。</p><ul><li>image 200 /img/hero.svg — 2.03s</li><li>fetch 200 /api/recommendations — 1.21s</li></ul><div class="suggest"><b>建议</b>：优先优化最慢的接口/资源：服务端缓存、分页或预聚合、并行请求、提前发起（preconnect/preload）、首屏必要数据直出。</div>
+</div><div class="finding warning">
+  <div class="head"><span class="title">存在 1 条 console.error</span><span class="badge warning">警告</span></div>
+  <p class="detail">控制台报错往往意味着某些逻辑或数据请求失败，值得逐条确认。</p><ul><li>Recommendation widget failed to initialize: Error: HTTP 500
+    at http://127.0.0.1:4273/static/app.js:36:45（/static/app.js:38）</li></ul><div class="suggest"><b>建议</b>：修复报错原因；检查错误处理与降级逻辑；生产环境移除调试输出。</div>
+</div>
+  </section>
+
+  <section class="card">
+    <h2>首屏瀑布图</h2>
+    <div class="legend"><span><i style="background:#f59e0b"></i>script</span><span><i style="background:#6366f1"></i>stylesheet</span><span><i style="background:#10b981"></i>image</span><span><i style="background:#ec4899"></i>font</span><span><i style="background:#06b6d4"></i>xhr</span><span><i style="background:#64748b"></i>document</span><span><i style="background:#a855f7"></i>media</span><span><i style="background:#dc2626"></i>失败</span></div>
+<div class="wf">
+  <div class="wf-axis"><div>资源（按发起时间）</div><div class="ticks"><span class="tick" style="left:0%">0ms</span><span class="tick" style="left:25%">789ms</span><span class="tick" style="left:50%">1.58s</span><span class="tick" style="left:75%">2.37s</span><span class="tick" style="left:100%">3.15s</span></div></div>
+  <div class="wf-body"><div class="wf-markers"><div class="wf-marker" style="left:42.0919175911252%;--c:#16a34a"><span>FCP 1.33s</span></div><div class="wf-marker" style="left:94.32646592709985%;--c:#dc2626"><span>LCP 2.98s</span></div><div class="wf-marker" style="left:55.47068145800317%;--c:#2563eb"><span>DCL 1.75s</span></div><div class="wf-marker" style="left:93.77179080824088%;--c:#7c3aed"><span>Load 2.96s</span></div></div><div class="wf-row" title="http://127.0.0.1:4273/
+状态: 200 · 类型: document · 传输: 963 B · 耗时: 910ms · 开始: 1ms">
+  <div class="wf-name"><span class="t" style="background:#64748b">document</span>/</div>
+  <div class="wf-track"><div class="wf-bar" style="left:0.022187004754358162%;width:28.82408874801902%;background:#64748b"></div></div>
+</div><div class="wf-row" title="http://127.0.0.1:4273/static/main.css
+状态: 200 · 类型: stylesheet · 传输: 32.5 KB · 耗时: 270ms · 开始: 916ms">
+  <div class="wf-name"><span class="t" style="background:#6366f1">stylesheet</span>/static/main.css</div>
+  <div class="wf-track"><div class="wf-bar" style="left:29.033280507131536%;width:8.557844690966718%;background:#6366f1"></div></div>
+</div><div class="wf-row" title="http://127.0.0.1:4273/static/vendor.js
+状态: 200 · 类型: script · 传输: 238.7 KB · 耗时: 333ms · 开始: 916ms">
+  <div class="wf-name"><span class="t" style="background:#f59e0b">script</span>/static/vendor.js</div>
+  <div class="wf-track"><div class="wf-bar" style="left:29.03961965134707%;width:10.564183835182252%;background:#f59e0b"></div></div>
+</div><div class="wf-row" title="http://127.0.0.1:4273/static/app.js
+状态: 200 · 类型: script · 传输: 56.6 KB · 耗时: 411ms · 开始: 916ms">
+  <div class="wf-name"><span class="t" style="background:#f59e0b">script</span>/static/app.js</div>
+  <div class="wf-track"><div class="wf-bar" style="left:29.042789223454836%;width:13.017432646592706%;background:#f59e0b"></div></div>
+</div><div class="wf-row" title="http://127.0.0.1:4273/img/hero.svg
+状态: 200 · 类型: image · 传输: 268.2 KB · 耗时: 2.03s · 开始: 916ms">
+  <div class="wf-name"><span class="t" style="background:#10b981">image</span>/img/hero.svg</div>
+  <div class="wf-track"><div class="wf-bar" style="left:29.042789223454836%;width:64.24722662440571%;background:#10b981"></div></div>
+</div><div class="wf-row" title="http://127.0.0.1:4273/img/missing.png
+状态: 404 · 类型: image · 传输: 237 B · 耗时: 342ms · 开始: 916ms">
+  <div class="wf-name"><span class="t" style="background:#10b981">image</span>/img/missing.png</div>
+  <div class="wf-track"><div class="wf-bar failed" style="left:29.045958795562598%;width:10.82725832012678%;background:#10b981"></div></div>
+</div><div class="wf-row" title="http://127.0.0.1:4273/api/product
+状态: 200 · 类型: fetch · 传输: 543 B · 耗时: 304ms · 开始: 1749ms">
+  <div class="wf-name"><span class="t" style="background:#06b6d4">fetch</span>/api/product</div>
+  <div class="wf-track"><div class="wf-bar" style="left:55.448494453248806%;width:9.635499207606976%;background:#06b6d4"></div></div>
+</div><div class="wf-row" title="http://127.0.0.1:4273/api/recommendations
+状态: 200 · 类型: fetch · 传输: 434 B · 耗时: 1.21s · 开始: 1750ms">
+  <div class="wf-name"><span class="t" style="background:#06b6d4">fetch</span>/api/recommendations</div>
+  <div class="wf-track"><div class="wf-bar" style="left:55.45800316957211%;width:38.29160063391443%;background:#06b6d4"></div></div>
+</div><div class="wf-row" title="http://127.0.0.1:4273/api/ads
+状态: 500 · 类型: fetch · 传输: 247 B · 耗时: 88ms · 开始: 1750ms">
+  <div class="wf-name"><span class="t" style="background:#06b6d4">fetch</span>/api/ads</div>
+  <div class="wf-track"><div class="wf-bar failed" style="left:55.461172741679874%;width:2.7828843106180656%;background:#06b6d4"></div></div>
+</div></div>
+</div>
+  </section>
+
+  <section class="grid2">
+    <div class="card"><h2>资源类型构成</h2><div class="bars"><div class="row"><div>script <span style="color:var(--muted)">×2</span></div><div class="track"><div class="fill" style="width:100%;background:#f59e0b"></div></div><div class="num">295.3 KB / 436.4 KB</div></div><div class="row"><div>image <span style="color:var(--muted)">×2</span></div><div class="track"><div class="fill" style="width:90.88964135258288%;background:#10b981"></div></div><div class="num">268.4 KB / 268.0 KB</div></div><div class="row"><div>stylesheet <span style="color:var(--muted)">×1</span></div><div class="track"><div class="fill" style="width:10.99155462379387%;background:#6366f1"></div></div><div class="num">32.5 KB / 92.0 KB</div></div><div class="row"><div>fetch <span style="color:var(--muted)">×3</span></div><div class="track"><div class="fill" style="width:0.40474316665233756%;background:#06b6d4"></div></div><div class="num">1.2 KB / 710 B</div></div><div class="row"><div>document <span style="color:var(--muted)">×1</span></div><div class="track"><div class="fill" style="width:0.3184376384691185%;background:#64748b"></div></div><div class="num">963 B</div></div></div></div>
+    <div class="card"><h2>域名 Top</h2><table><thead><tr><th>域名</th><th class="num-r">请求</th><th class="num-r">传输</th><th>第三方</th></tr></thead><tbody><tr><td class="url">127.0.0.1:4273</td><td class="num-r">9</td><td class="num-r">598.3 KB</td><td>否</td></tr></tbody></table></div>
+  </section>
+
+  <section class="card">
+    <h2>控制台输出</h2>
+    <h3 style="font-size:13px;color:var(--muted);margin:14px 0 8px">未捕获异常（1）</h3><div class="console-item error"><div class="txt"><span class="tag">[2458ms] 未捕获异常</span>TypeError: Cannot read properties of undefined (reading &#39;track&#39;)
+    at http://127.0.0.1:4273/static/app.js:55:24</div><div class="loc mono">/static/app.js:55:24</div></div><h3 style="font-size:13px;color:var(--muted);margin:14px 0 8px">错误（3）</h3><div class="console-item error"><div class="txt"><span class="tag">[1837ms] console.error</span>Recommendation widget failed to initialize: Error: HTTP 500
+    at http://127.0.0.1:4273/static/app.js:36:45</div><div class="loc mono">/static/app.js:38:39</div></div><div class="console-item error"><div class="txt"><span class="tag">[1291ms] network</span>Failed to load resource: the server responded with a status of 404 (Not Found)</div><div class="loc mono">/img/missing.png</div></div><div class="console-item error"><div class="txt"><span class="tag">[1837ms] network</span>Failed to load resource: the server responded with a status of 500 (Internal Server Error)</div><div class="loc mono">/api/ads</div></div><h3 style="font-size:13px;color:var(--muted);margin:14px 0 8px">警告（1）</h3><div class="console-item warning"><div class="txt"><span class="tag">[3252ms] console.warning</span>Deprecated API: legacy.banner.mount() is deprecated, use banner.mountAsync() instead</div><div class="loc mono">/static/app.js:50:15</div></div>
+  </section>
+
+  <details class="card">
+    <summary><h2>全部请求（9）</h2></summary>
+    <div style="margin-top:14px"><div style="overflow-x:auto"><table>
+<thead><tr><th class="num-r">#</th><th>状态</th><th>类型</th><th>方法</th><th class="num-r">传输</th><th class="num-r">解压后</th><th class="num-r">耗时</th><th class="num-r">开始</th><th>URL</th></tr></thead>
+<tbody><tr>
+  <td class="num-r">1</td>
+  <td class="st ok">200</td>
+  <td>document</td>
+  <td>GET</td>
+  <td class="num-r">963 B</td>
+  <td class="num-r">—</td>
+  <td class="num-r">910ms</td>
+  <td class="num-r">1ms</td>
+  <td class="url">http://127.0.0.1:4273/</td>
+</tr><tr>
+  <td class="num-r">2</td>
+  <td class="st ok">200</td>
+  <td>stylesheet</td>
+  <td>GET</td>
+  <td class="num-r">32.5 KB</td>
+  <td class="num-r">92.0 KB</td>
+  <td class="num-r">270ms</td>
+  <td class="num-r">916ms</td>
+  <td class="url">http://127.0.0.1:4273/static/main.css <span class="badge warning">阻塞渲染</span></td>
+</tr><tr>
+  <td class="num-r">3</td>
+  <td class="st ok">200</td>
+  <td>script</td>
+  <td>GET</td>
+  <td class="num-r">238.7 KB</td>
+  <td class="num-r">380.0 KB</td>
+  <td class="num-r">333ms</td>
+  <td class="num-r">916ms</td>
+  <td class="url">http://127.0.0.1:4273/static/vendor.js <span class="badge warning">阻塞渲染</span></td>
+</tr><tr>
+  <td class="num-r">4</td>
+  <td class="st ok">200</td>
+  <td>script</td>
+  <td>GET</td>
+  <td class="num-r">56.6 KB</td>
+  <td class="num-r">56.3 KB</td>
+  <td class="num-r">411ms</td>
+  <td class="num-r">916ms</td>
+  <td class="url">http://127.0.0.1:4273/static/app.js</td>
+</tr><tr>
+  <td class="num-r">5</td>
+  <td class="st ok">200</td>
+  <td>image</td>
+  <td>GET</td>
+  <td class="num-r">268.2 KB</td>
+  <td class="num-r">268.0 KB</td>
+  <td class="num-r">2.03s</td>
+  <td class="num-r">916ms</td>
+  <td class="url">http://127.0.0.1:4273/img/hero.svg</td>
+</tr><tr>
+  <td class="num-r">6</td>
+  <td class="st err">404</td>
+  <td>image</td>
+  <td>GET</td>
+  <td class="num-r">237 B</td>
+  <td class="num-r">9 B</td>
+  <td class="num-r">342ms</td>
+  <td class="num-r">916ms</td>
+  <td class="url">http://127.0.0.1:4273/img/missing.png</td>
+</tr><tr>
+  <td class="num-r">7</td>
+  <td class="st ok">200</td>
+  <td>fetch</td>
+  <td>GET</td>
+  <td class="num-r">543 B</td>
+  <td class="num-r">471 B</td>
+  <td class="num-r">304ms</td>
+  <td class="num-r">1749ms</td>
+  <td class="url">http://127.0.0.1:4273/api/product</td>
+</tr><tr>
+  <td class="num-r">8</td>
+  <td class="st ok">200</td>
+  <td>fetch</td>
+  <td>GET</td>
+  <td class="num-r">434 B</td>
+  <td class="num-r">239 B</td>
+  <td class="num-r">1.21s</td>
+  <td class="num-r">1750ms</td>
+  <td class="url">http://127.0.0.1:4273/api/recommendations</td>
+</tr><tr>
+  <td class="num-r">9</td>
+  <td class="st err">500</td>
+  <td>fetch</td>
+  <td>GET</td>
+  <td class="num-r">247 B</td>
+  <td class="num-r">—</td>
+  <td class="num-r">88ms</td>
+  <td class="num-r">1750ms</td>
+  <td class="url">http://127.0.0.1:4273/api/ads</td>
+</tr></tbody></table></div></div>
+  </details>
+
+  <footer>Generated by DevLens · 2026-12-27T06:30:18.183Z</footer>
+</div>
+</body>
+</html>

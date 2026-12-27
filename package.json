@@ -1,0 +1,52 @@
+{
+  "name": "devlens",
+  "version": "0.1.0",
+  "description": "Let AI talk to the browser DevTools: capture network requests, console errors and first-screen performance via Chrome DevTools Protocol. Zero dependencies. MCP server + CLI.",
+  "type": "module",
+  "bin": {
+    "devlens": "./bin/devlens.js"
+  },
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "scripts": {
+    "test": "node --test test/unit.test.js test/e2e.test.js test/mcp.test.js",
+    "test:unit": "node --test test/unit.test.js",
+    "test:e2e": "node --test test/e2e.test.js",
+    "test:mcp": "node --test test/mcp.test.js",
+    "demo": "node demo/server.js",
+    "mcp": "node src/mcp.js",
+    "doctor": "node bin/devlens.js doctor"
+  },
+  "keywords": [
+    "mcp",
+    "mcp-server",
+    "model-context-protocol",
+    "ai",
+    "chrome-devtools",
+    "cdp",
+    "chrome-devtools-protocol",
+    "web-performance",
+    "core-web-vitals",
+    "lcp",
+    "cls",
+    "tbt",
+    "first-screen",
+    "performance-audit",
+    "browser-automation",
+    "cli"
+  ],
+  "author": "Ashineqq",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ashineqq/devlens.git"
+  },
+  "homepage": "https://github.com/Ashineqq/devlens#readme",
+  "bugs": {
+    "url": "https://github.com/Ashineqq/devlens/issues"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT"
+}

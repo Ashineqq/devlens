@@ -1,0 +1,20 @@
+node_modules/
+coverage/
+*.log
+npm-debug.log*
+
+# local env / secrets
+.env
+.env.*
+!.env.example
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+
+# devlens runtime data (defaults live in ~/.devlens, but keep these out just in case)
+.devlens/
+last.json
+state.json
